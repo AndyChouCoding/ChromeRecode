@@ -1,5 +1,62 @@
 # Tab Recorder
 
+**English** | [繁體中文](#繁體中文)
+
+## English
+
+A lightweight Chrome extension (Manifest V3) that records the current tab — video and audio — with one click, and takes instant screenshots.
+
+### Features
+
+- **Record / Stop** — click once to start recording the current tab, click again to stop. The video is saved automatically as `recording-YYYYMMDD-HHmmss.webm`.
+- **Instant screenshot** — captures the visible area of the current tab and saves it as `screenshot-YYYYMMDD-HHmmss.png`.
+- A red `REC` badge on the toolbar icon and an elapsed timer in the popup while recording.
+- Recording continues after the popup is closed; if the recorded tab is closed, recording stops and the file is saved automatically.
+- Tab audio stays audible while recording.
+- Keyboard shortcuts: `Alt+Shift+R` to record, `Alt+Shift+S` to take a screenshot (`Option+Shift` on macOS). Customize them at `chrome://extensions/shortcuts`.
+- No dependencies, no build step — plain HTML, CSS and JavaScript.
+
+### Installation
+
+1. Download or clone this repository.
+2. Open `chrome://extensions` in Chrome.
+3. Turn on **Developer mode** (top-right corner).
+4. Click **Load unpacked** and select this folder.
+5. (Optional) Pin Tab Recorder to the toolbar from the puzzle-piece menu.
+
+Requires Chrome 116 or later.
+
+### Usage
+
+| Action | How |
+|---|---|
+| Start recording | Click the toolbar icon → **開始錄影** (Start recording), or press `Alt+Shift+R` |
+| Stop recording | Click the icon → **停止錄影** (Stop recording), or press `Alt+Shift+R` again |
+| Take a screenshot | Click the icon → **即時截圖** (Screenshot), or press `Alt+Shift+S` |
+
+Files are saved to your default Downloads folder.
+
+### How it works
+
+| File | Role |
+|---|---|
+| `manifest.json` | Permissions: `tabCapture`, `offscreen`, `downloads`, `activeTab`, `storage` |
+| `background.js` | Service worker: recording state, screenshots, downloads, shortcuts |
+| `offscreen.html/js` | Captures the tab stream and records it with `MediaRecorder` (MV3 service workers cannot use media APIs directly) |
+| `popup.html/css/js` | User interface |
+| `icons/` | Extension icons |
+
+### Known limitations
+
+- Restricted pages (`chrome://` pages, the Chrome Web Store, etc.) cannot be recorded or captured; an error message is shown instead.
+- WebM files produced by `MediaRecorder` lack duration metadata, so seeking may be unreliable in some players. Chrome and VLC play them fine; `ffmpeg -i in.webm -c copy out.webm` fixes the metadata.
+- Only the tab that was active when recording started is recorded, even if you switch tabs.
+- The UI is in Traditional Chinese.
+
+---
+
+## 繁體中文
+
 Chrome 擴充功能（Manifest V3）：一鍵錄製目前分頁（含聲音），並提供即時截圖。
 
 ## 功能
