@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <title>Tab Recorder</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <span class="dot" id="dot"></span>
+    <span id="status">待命中</span>
+    <span class="timer" id="timer"></span>
+  </header>
+
+  <button id="recordBtn" class="btn record" type="button">
+    <span class="icon"></span><span class="label">開始錄影</span>
+  </button>
+  <button id="shotBtn" class="btn shot" type="button">📷 即時截圖</button>
+
+  <p class="message" id="message" role="status"></p>
+  <p class="hint">快捷鍵：Alt+Shift+R 錄影 ・ Alt+Shift+S 截圖</p>
+
+  <script src="popup.js"></script>
+</body>
+</html>
