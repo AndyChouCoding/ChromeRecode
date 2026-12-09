@@ -71,6 +71,28 @@ body.recording .record .icon { border-radius: 2px; }
 .shot { background: #e8f0fe; color: #1a73e8; }
 .shot:hover:not(:disabled) { background: #d2e3fc; }
 
+.settings-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: #5f6368;
+}
+
+.formats { flex: 1; }
+
+.link {
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 4px;
+  font: inherit;
+  color: #1a73e8;
+  background: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.link:hover { background: #e8f0fe; }
+
 .message {
   min-height: 1.4em;
   margin: 4px 0 0;
