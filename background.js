@@ -112,10 +112,7 @@ async function startRecording() {
     sessionId,
     videoFormat,
   });
-  if (!res?.ok) {
-    await closeOffscreenIfIdle();
-    throw new Error(res?.error || '無法開始錄影。');
-  }
+  if (!res?.ok) throw new Error(res?.error || '無法開始錄影。');
 
   const state = { recording: true, startTime: Date.now(), tabId: tab.id, sessionId };
   await setState(state);
