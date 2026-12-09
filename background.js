@@ -1,5 +1,7 @@
 // Service worker: 管理錄影狀態、截圖、下載與 offscreen document。
 
+importScripts('settings.js');
+
 const OFFSCREEN_URL = 'offscreen.html';
 const IDLE_STATE = { recording: false };
 
@@ -99,11 +101,21 @@ async function startRecording() {
 
   const tab = await getActiveTab();
   const streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: tab.id });
+  const { videoFormat } = await loadSettings();
   await ensureOffscreen();
 
   const sessionId = crypto.randomUUID();
-  const res = await chrome.runtime.sendMessage({ target: 'offscreen', type: 'start', streamId, sessionId });
-  if (!res?.ok) throw new Error(res?.error || '無法開始錄影。');
+  const res = await chrome.runtime.sendMessage({
+    target: 'offscreen',
+    type: 'start',
+    streamId,
+    sessionId,
+    videoFormat,
+  });
+  if (!res?.ok) {
+    await closeOffscreenIfIdle();
+    throw new Error(res?.error || '無法開始錄影。');
+  }
 
   const state = { recording: true, startTime: Date.now(), tabId: tab.id, sessionId };
   await setState(state);
@@ -138,10 +150,10 @@ async function resetIfSession(sessionId) {
   }
 }
 
-async function saveRecording(url) {
+async function saveRecording(url, ext = VIDEO_FORMATS.webm.ext) {
   const id = await chrome.downloads.download({
     url,
-    filename: `recording-${timestamp()}.webm`,
+    filename: `recording-${timestamp()}.${ext}`,
     saveAs: false,
   });
   const { pendingDownloads = [] } = await chrome.storage.session.get('pendingDownloads');
@@ -167,12 +179,46 @@ chrome.downloads.onChanged.addListener(async (delta) => {
 
 // ---------- 截圖 ----------
 
+// Service worker 沒有 URL.createObjectURL，以 base64 data URL 交給 chrome.downloads。
+async function blobToDataUrl(blob) {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return `data:${blob.type};base64,${btoa(binary)}`;
+}
+
+// captureVisibleTab 只支援 png / jpeg，其他格式（WebP）以 OffscreenCanvas 轉檔。
+async function convertImage(dataUrl, mime, quality) {
+  const bitmap = await createImageBitmap(await (await fetch(dataUrl)).blob());
+  const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+  canvas.getContext('2d').drawImage(bitmap, 0, 0);
+  bitmap.close();
+  const blob = await canvas.convertToBlob({ type: mime, quality });
+  if (blob.type !== mime) throw new Error(`此瀏覽器不支援轉存為 ${mime}，請到設定改用其他格式。`);
+  return blobToDataUrl(blob);
+}
+
 async function takeScreenshot() {
   const tab = await getActiveTab();
-  const dataUrl = await chrome.tabs.captureVisibleTab(tab.windowId, { format: 'png' });
+  const { imageFormat } = await loadSettings();
+  const fmt = IMAGE_FORMATS[imageFormat];
+
+  let dataUrl;
+  if (imageFormat === 'jpeg') {
+    dataUrl = await chrome.tabs.captureVisibleTab(tab.windowId, {
+      format: 'jpeg',
+      quality: Math.round(IMAGE_QUALITY * 100),
+    });
+  } else {
+    dataUrl = await chrome.tabs.captureVisibleTab(tab.windowId, { format: 'png' });
+    if (imageFormat !== 'png') dataUrl = await convertImage(dataUrl, fmt.mime, IMAGE_QUALITY);
+  }
+
   await chrome.downloads.download({
     url: dataUrl,
-    filename: `screenshot-${timestamp()}.png`,
+    filename: `screenshot-${timestamp()}.${fmt.ext}`,
     saveAs: false,
   });
 }
@@ -189,7 +235,7 @@ const handlers = {
   // 來自 offscreen：錄影結束（使用者停止或分頁關閉）。
   'recording-ready': async (msg) => {
     await resetIfSession(msg.sessionId);
-    await saveRecording(msg.url);
+    await saveRecording(msg.url, msg.ext);
     return {};
   },
   'recording-error': async (msg) => {

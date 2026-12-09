@@ -1,10 +1,14 @@
 {
   "manifest_version": 3,
   "name": "Tab Recorder",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "一鍵錄製目前分頁（含聲音），並提供即時截圖。",
   "minimum_chrome_version": "116",
   "permissions": ["tabCapture", "offscreen", "downloads", "activeTab", "storage"],
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
   "background": {
     "service_worker": "background.js"
   },
