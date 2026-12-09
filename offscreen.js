@@ -3,9 +3,15 @@
 
 let active = null; // 目前錄影中的 session
 
-function pickMimeType() {
-  const candidates = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
-  return candidates.find((t) => MediaRecorder.isTypeSupported(t)) || '';
+// 依設定的格式挑選 mimeType（VIDEO_FORMATS 定義於 settings.js）。
+// WebM 若全都不支援，沿用瀏覽器預設（與 v1.0.0 相同）；其他格式不支援則報錯。
+function pickMimeType(videoFormat) {
+  const format = VIDEO_FORMATS[videoFormat] ? videoFormat : 'webm';
+  const mimeType = supportedVideoMimeType(format);
+  if (!mimeType && format !== 'webm') {
+    throw new Error(`此瀏覽器不支援 ${VIDEO_FORMATS[format].label} 錄影，請到設定改用其他格式。`);
+  }
+  return mimeType;
 }
 
 function notifyBackground(type, payload = {}) {
@@ -18,8 +24,9 @@ function releaseMedia(session) {
   if (active === session) active = null;
 }
 
-async function start(streamId, sessionId) {
+async function start(streamId, sessionId, videoFormat) {
   if (active) throw new Error('已在錄影中。');
+  const mimeType = pickMimeType(videoFormat); // 先檢查格式，避免不支援時仍佔用分頁串流
 
   const source = { chromeMediaSource: 'tab', chromeMediaSourceId: streamId };
   const stream = await navigator.mediaDevices.getUserMedia({
@@ -34,7 +41,6 @@ async function start(streamId, sessionId) {
     session.audioCtx = new AudioContext();
     session.audioCtx.createMediaStreamSource(stream).connect(session.audioCtx.destination);
 
-    const mimeType = pickMimeType();
     const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
     session.recorder = recorder;
 
@@ -69,21 +75,26 @@ function finalize(session) {
   releaseMedia(session);
   if (session.failed) return;
 
-  const blob = new Blob(session.chunks, { type: session.recorder.mimeType || 'video/webm' });
+  const type = session.recorder.mimeType || 'video/webm';
+  const blob = new Blob(session.chunks, { type });
   session.chunks = [];
   if (blob.size === 0) {
     notifyBackground('recording-error', { sessionId: session.sessionId, error: '沒有錄到任何內容' });
     return;
   }
   // blob URL 由 background 透過 chrome.downloads 下載；offscreen 關閉時自動釋放。
-  notifyBackground('recording-ready', { sessionId: session.sessionId, url: URL.createObjectURL(blob) });
+  notifyBackground('recording-ready', {
+    sessionId: session.sessionId,
+    url: URL.createObjectURL(blob),
+    ext: videoExtFromMime(type),
+  });
 }
 
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg?.target !== 'offscreen') return;
 
   if (msg.type === 'start') {
-    start(msg.streamId, msg.sessionId)
+    start(msg.streamId, msg.sessionId, msg.videoFormat)
       .then(() => sendResponse({ ok: true }))
       .catch((err) => sendResponse({ ok: false, error: err?.message || String(err) }));
     return true;

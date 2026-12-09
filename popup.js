@@ -3,6 +3,8 @@ const shotBtn = document.getElementById('shotBtn');
 const statusEl = document.getElementById('status');
 const timerEl = document.getElementById('timer');
 const messageEl = document.getElementById('message');
+const formatsEl = document.getElementById('formats');
+const settingsBtn = document.getElementById('settingsBtn');
 
 let timerId = null;
 let messageTimer = null;
@@ -72,9 +74,19 @@ shotBtn.addEventListener('click', async () => {
   }
 });
 
+function renderFormats(settings) {
+  const video = VIDEO_FORMATS[settings.videoFormat].label;
+  const image = IMAGE_FORMATS[settings.imageFormat].label;
+  formatsEl.textContent = `格式：錄影 ${video} ・ 截圖 ${image}`;
+}
+
+settingsBtn.addEventListener('click', () => chrome.runtime.openOptionsPage());
+
 // 狀態可能被快捷鍵或「分頁關閉自動停止」改變，同步更新畫面。
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === 'session' && changes.recState) render(changes.recState.newValue);
+  if (area === 'local' && changes.settings) loadSettings().then(renderFormats);
 });
 
 send('get-state').then((res) => render(res?.state));
+loadSettings().then(renderFormats);
